@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Счётчик</title>
 <style>
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: #1e1e2e;
@@ -16,6 +16,7 @@
     min-height: 100vh;
     margin: 0;
     padding: 20px;
+    overscroll-behavior: none;
   }
   .card {
     background: #2a2a3c;
@@ -33,27 +34,34 @@
     margin: 10px 0 20px;
     color: #7ee787;
     word-break: break-all;
-    transition: transform 0.15s;
+    will-change: transform;
   }
-  .value.bump { transform: scale(1.08); }
+  .value.bump { animation: bump 0.15s ease-out; }
+  @keyframes bump {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
   .row { display: flex; gap: 10px; margin-bottom: 10px; }
   button {
     flex: 1;
-    padding: 14px;
+    padding: 16px;
     font-size: 1.1rem;
     border: none;
     border-radius: 12px;
     cursor: pointer;
     font-weight: 600;
-    transition: filter 0.15s, transform 0.1s;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: filter 0.15s;
   }
-  button:active { transform: scale(0.96); }
-  button:hover { filter: brightness(1.15); }
+  button:active { filter: brightness(1.3); }
   .big { background: #7ee787; color: #10331a; font-size: 1.4rem; }
   .minus { background: #ff7b72; color: #3d0f0c; }
   .neutral { background: #44475a; color: #e0e0e0; }
   input {
-    padding: 14px;
+    padding: 16px;
     font-size: 1.1rem;
     border-radius: 12px;
     border: 2px solid #44475a;
@@ -61,6 +69,7 @@
     color: #e0e0e0;
     width: 100%;
     outline: none;
+    touch-action: manipulation;
   }
   input:focus { border-color: #7ee787; }
   .history {
@@ -72,7 +81,6 @@
     overflow-y: auto;
   }
   .history div { padding: 4px 0; border-bottom: 1px solid #33334a; }
-  .clear { background: transparent; color: #6a6a80; font-size: 0.85rem; padding: 8px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -81,21 +89,21 @@
   <div class="value" id="value">0</div>
 
   <div class="row">
-    <button class="big" onclick="add(1)">+1</button>
-    <button class="minus" onclick="add(-1)">−1</button>
+    <button class="big" data-add="1">+1</button>
+    <button class="minus" data-add="-1">−1</button>
   </div>
 
   <div class="row">
-    <input type="number" id="custom" placeholder="Произвольное число" step="any">
+    <input type="number" id="custom" placeholder="Произвольное число" step="any" inputmode="decimal">
   </div>
 
   <div class="row">
-    <button class="big" onclick="addCustom(1)">Прибавить</button>
-    <button class="minus" onclick="addCustom(-1)">Вычесть</button>
+    <button class="big" id="addCustom">Прибавить</button>
+    <button class="minus" id="subCustom">Вычесть</button>
   </div>
 
   <div class="row">
-    <button class="neutral" onclick="reset()">Сброс</button>
+    <button class="neutral" id="reset">Сброс</button>
   </div>
 
   <div class="history" id="history"></div>
@@ -112,32 +120,51 @@
   const historyEl = document.getElementById('history');
   const inputEl = document.getElementById('custom');
 
-  function render() {
+  // отложенное сохранение — не блокируем UI на каждое нажатие
+  let saveTimer = null;
+  function scheduleSave() {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      localStorage.setItem(STORAGE_VALUE, value);
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+      saveTimer = null;
+    }, 400);
+  }
+
+  function renderValue() {
     valueEl.textContent = value;
-    historyEl.innerHTML = history.slice(-8).reverse()
-      .map(h => `<div>${h}</div>`).join('');
-  }
-
-  function save() {
-    localStorage.setItem(STORAGE_VALUE, value);
-    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
-  }
-
-  function bump() {
+    valueEl.classList.remove('bump');
+    // форсируем reflow, чтобы анимация перезапустилась
+    void valueEl.offsetWidth;
     valueEl.classList.add('bump');
-    setTimeout(() => valueEl.classList.remove('bump'), 150);
   }
 
-  function add(n, label) {
+  function renderHistory() {
+    historyEl.textContent = '';
+    const frag = document.createDocumentFragment();
+    history.slice(-8).reverse().forEach(h => {
+      const d = document.createElement('div');
+      d.textContent = h;
+      frag.appendChild(d);
+    });
+    historyEl.appendChild(frag);
+  }
+
+  function add(n) {
     value += n;
-    // убираем хвостовые нули от float-арифметики
     value = Math.round(value * 1e10) / 1e10;
     const sign = n > 0 ? '+' : '';
     history.push(`${sign}${n} → ${value}`);
-    bump();
-    render();
-    save();
+    if (history.length > 100) history = history.slice(-100);
+    renderValue();
+    renderHistory();
+    scheduleSave();
   }
+
+  // делегирование: один обработчик вместо inline onclick
+  document.querySelectorAll('[data-add]').forEach(btn => {
+    btn.addEventListener('click', () => add(Number(btn.dataset.add)));
+  });
 
   function addCustom(dir) {
     const n = parseFloat(inputEl.value.replace(',', '.'));
@@ -146,19 +173,33 @@
     inputEl.value = '';
   }
 
-  function reset() {
-    if (!confirm('Сбросить счётчик и историю?')) return;
-    value = 0;
-    history = [];
-    render();
-    save();
-  }
+  document.getElementById('addCustom').addEventListener('click', () => addCustom(1));
+  document.getElementById('subCustom').addEventListener('click', () => addCustom(-1));
 
   inputEl.addEventListener('keydown', e => {
     if (e.key === 'Enter') addCustom(1);
   });
 
-  render();
+  document.getElementById('reset').addEventListener('click', () => {
+    if (!confirm('Сбросить счётчик и историю?')) return;
+    value = 0;
+    history = [];
+    renderValue();
+    renderHistory();
+    localStorage.setItem(STORAGE_VALUE, value);
+    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+  });
+
+  // сохранить при уходе со страницы
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      localStorage.setItem(STORAGE_VALUE, value);
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+    }
+  });
+
+  renderValue();
+  renderHistory();
 </script>
 </body>
 </html>
