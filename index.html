@@ -72,15 +72,24 @@
     touch-action: manipulation;
   }
   input:focus { border-color: #7ee787; }
+
+  /* высота ровно под 4 строки, после — прокрутка */
   .history {
     margin-top: 20px;
     text-align: left;
     font-size: 0.9rem;
     color: #9a9ab0;
-    max-height: 140px;
+    height: calc(4 * (1.6em + 9px));
     overflow-y: auto;
   }
-  .history div { padding: 4px 0; border-bottom: 1px solid #33334a; }
+  .history div {
+    padding: 4px 0;
+    border-bottom: 1px solid #33334a;
+    line-height: 1.6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 </style>
 </head>
 <body>
@@ -120,7 +129,6 @@
   const historyEl = document.getElementById('history');
   const inputEl = document.getElementById('custom');
 
-  // отложенное сохранение — не блокируем UI на каждое нажатие
   let saveTimer = null;
   function scheduleSave() {
     if (saveTimer) return;
@@ -134,7 +142,6 @@
   function renderValue() {
     valueEl.textContent = value;
     valueEl.classList.remove('bump');
-    // форсируем reflow, чтобы анимация перезапустилась
     void valueEl.offsetWidth;
     valueEl.classList.add('bump');
   }
@@ -161,7 +168,6 @@
     scheduleSave();
   }
 
-  // делегирование: один обработчик вместо inline onclick
   document.querySelectorAll('[data-add]').forEach(btn => {
     btn.addEventListener('click', () => add(Number(btn.dataset.add)));
   });
@@ -190,7 +196,6 @@
     localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
   });
 
-  // сохранить при уходе со страницы
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       localStorage.setItem(STORAGE_VALUE, value);
