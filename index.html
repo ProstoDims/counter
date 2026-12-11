@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Счётчик</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+  }
+  .card {
+    background: #2a2a3c;
+    border-radius: 20px;
+    padding: 30px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    text-align: center;
+  }
+  h1 { font-size: 1.2rem; font-weight: 500; color: #9a9ab0; margin: 0 0 10px; }
+  .value {
+    font-size: 4.5rem;
+    font-weight: 700;
+    margin: 10px 0 20px;
+    color: #7ee787;
+    word-break: break-all;
+    transition: transform 0.15s;
+  }
+  .value.bump { transform: scale(1.08); }
+  .row { display: flex; gap: 10px; margin-bottom: 10px; }
+  button {
+    flex: 1;
+    padding: 14px;
+    font-size: 1.1rem;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: filter 0.15s, transform 0.1s;
+  }
+  button:active { transform: scale(0.96); }
+  button:hover { filter: brightness(1.15); }
+  .big { background: #7ee787; color: #10331a; font-size: 1.4rem; }
+  .minus { background: #ff7b72; color: #3d0f0c; }
+  .neutral { background: #44475a; color: #e0e0e0; }
+  input {
+    padding: 14px;
+    font-size: 1.1rem;
+    border-radius: 12px;
+    border: 2px solid #44475a;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    width: 100%;
+    outline: none;
+  }
+  input:focus { border-color: #7ee787; }
+  .history {
+    margin-top: 20px;
+    text-align: left;
+    font-size: 0.9rem;
+    color: #9a9ab0;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .history div { padding: 4px 0; border-bottom: 1px solid #33334a; }
+  .clear { background: transparent; color: #6a6a80; font-size: 0.85rem; padding: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Текущее значение</h1>
+  <div class="value" id="value">0</div>
+
+  <div class="row">
+    <button class="big" onclick="add(1)">+1</button>
+    <button class="minus" onclick="add(-1)">−1</button>
+  </div>
+
+  <div class="row">
+    <input type="number" id="custom" placeholder="Произвольное число" step="any">
+  </div>
+
+  <div class="row">
+    <button class="big" onclick="addCustom(1)">Прибавить</button>
+    <button class="minus" onclick="addCustom(-1)">Вычесть</button>
+  </div>
+
+  <div class="row">
+    <button class="neutral" onclick="reset()">Сброс</button>
+  </div>
+
+  <div class="history" id="history"></div>
+</div>
+
+<script>
+  const STORAGE_VALUE = 'counter_value';
+  const STORAGE_HISTORY = 'counter_history';
+
+  let value = parseFloat(localStorage.getItem(STORAGE_VALUE)) || 0;
+  let history = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+
+  const valueEl = document.getElementById('value');
+  const historyEl = document.getElementById('history');
+  const inputEl = document.getElementById('custom');
+
+  function render() {
+    valueEl.textContent = value;
+    historyEl.innerHTML = history.slice(-8).reverse()
+      .map(h => `<div>${h}</div>`).join('');
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_VALUE, value);
+    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+  }
+
+  function bump() {
+    valueEl.classList.add('bump');
+    setTimeout(() => valueEl.classList.remove('bump'), 150);
+  }
+
+  function add(n, label) {
+    value += n;
+    // убираем хвостовые нули от float-арифметики
+    value = Math.round(value * 1e10) / 1e10;
+    const sign = n > 0 ? '+' : '';
+    history.push(`${sign}${n} → ${value}`);
+    bump();
+    render();
+    save();
+  }
+
+  function addCustom(dir) {
+    const n = parseFloat(inputEl.value.replace(',', '.'));
+    if (isNaN(n)) { inputEl.focus(); return; }
+    add(dir * n);
+    inputEl.value = '';
+  }
+
+  function reset() {
+    if (!confirm('Сбросить счётчик и историю?')) return;
+    value = 0;
+    history = [];
+    render();
+    save();
+  }
+
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter') addCustom(1);
+  });
+
+  render();
+</script>
+</body>
+</html>
